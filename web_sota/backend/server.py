@@ -32,7 +32,14 @@ app = FastAPI(title="ros-mcp", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://127.0.0.1:11051",
+        "http://localhost:11051",
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "https://tauri.localhost",
+    ],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -70,6 +77,7 @@ async def api_jobs():
 @app.get("/api/llm/providers")
 async def llm_providers():
     import httpx
+
     try:
         r = await asyncio.to_thread(httpx.get, "http://127.0.0.1:11434/api/tags", timeout=3)
         return {"ollama": r.json().get("models", [{"name": "llama3.2:3b"}])}
@@ -80,10 +88,16 @@ async def llm_providers():
 @app.post("/api/llm/chat")
 async def llm_chat(body: dict):
     import httpx
+
     try:
-        resp = await asyncio.to_thread(httpx.post,
+        resp = await asyncio.to_thread(
+            httpx.post,
             "http://127.0.0.1:11434/api/generate",
-            json={"model": body.get("model", "llama3.2:3b"), "prompt": body.get("prompt", ""), "stream": False},
+            json={
+                "model": body.get("model", "llama3.2:3b"),
+                "prompt": body.get("prompt", ""),
+                "stream": False,
+            },
             timeout=60,
         )
         return resp.json()
@@ -94,12 +108,19 @@ async def llm_chat(body: dict):
 @app.get("/api/settings")
 async def get_settings():
     import os
-    return {"settings": {"ROS_DOMAIN_ID": os.environ.get("ROS_DOMAIN_ID", ""), "RMW_IMPLEMENTATION": os.environ.get("RMW_IMPLEMENTATION", "")}}
+
+    return {
+        "settings": {
+            "ROS_DOMAIN_ID": os.environ.get("ROS_DOMAIN_ID", ""),
+            "RMW_IMPLEMENTATION": os.environ.get("RMW_IMPLEMENTATION", ""),
+        }
+    }
 
 
 @app.post("/api/settings")
 async def set_settings(body: dict):
     import os
+
     if "ROS_DOMAIN_ID" in body:
         os.environ["ROS_DOMAIN_ID"] = str(body["ROS_DOMAIN_ID"])
     if "RMW_IMPLEMENTATION" in body:
@@ -119,7 +140,10 @@ if dist.is_dir():
 
 def run_dev() -> None:
     import uvicorn
-    uvicorn.run("web_sota.backend.server:app", host="127.0.0.1", port=11050, log_level="info", reload=True)
+
+    uvicorn.run(
+        "web_sota.backend.server:app", host="127.0.0.1", port=11050, log_level="info", reload=True
+    )
 
 
 if __name__ == "__main__":
